@@ -47,11 +47,12 @@ export function Tag({
   tone = "muted",
 }: {
   children: React.ReactNode;
-  tone?: "muted" | "blue" | "green";
+  tone?: "muted" | "blue" | "green" | "amber";
 }) {
   const toneClass = {
     blue: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
     green: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200",
+    amber: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
     muted: "bg-muted text-muted-foreground",
   }[tone];
   return (

@@ -5,6 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { ImagePlus, Upload, X } from "lucide-react";
 import type { ArticleFormState } from "@/app/actions/articles";
 import { uploadImage } from "@/app/actions/upload";
+import { toLocalInputValue } from "@/lib/format";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FormError, FormField } from "@/components/form-field";
@@ -16,7 +17,8 @@ export type ArticleFormValues = {
   category: string;
   coverImage: string;
   pinned: boolean;
-  status: "PUBLISHED" | "DRAFT";
+  status: "PUBLISHED" | "SCHEDULED" | "DRAFT";
+  scheduledAt?: string; // giá trị ô datetime-local (giờ VN), chỉ dùng khi status = SCHEDULED
 };
 
 const CATEGORIES = ["Hoạt động", "Tình nguyện", "Học tập", "Thể thao", "Thông báo"];
@@ -39,6 +41,7 @@ export function ArticleForm({
 
   const [coverImage, setCoverImage] = useState(initial?.coverImage ?? "");
   const [content, setContent] = useState(initial?.content ?? "");
+  const [status, setStatus] = useState<ArticleFormValues["status"]>(initial?.status ?? "PUBLISHED");
   const [busy, setBusy] = useState<null | "cover" | "body">(null);
   const [uploadErr, setUploadErr] = useState<string>("");
   const [coverBroken, setCoverBroken] = useState(false);
@@ -254,14 +257,35 @@ export function ArticleForm({
           <select
             id="status"
             name="status"
-            defaultValue={initial?.status ?? "PUBLISHED"}
+            value={status}
+            onChange={(e) => setStatus(e.target.value as ArticleFormValues["status"])}
             className={selectClass}
           >
             <option value="PUBLISHED">Đăng ngay (công khai)</option>
+            <option value="SCHEDULED">Hẹn giờ đăng</option>
             <option value="DRAFT">Lưu nháp (chưa công khai)</option>
           </select>
         </div>
       </div>
+
+      {status === "SCHEDULED" && (
+        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-[#0072bc]/50 bg-[#0072bc]/5 p-4">
+          <Label htmlFor="scheduledAt">Hẹn đăng lúc *</Label>
+          <input
+            id="scheduledAt"
+            name="scheduledAt"
+            type="datetime-local"
+            defaultValue={initial?.scheduledAt ?? ""}
+            min={toLocalInputValue(new Date())}
+            className={`h-10 ${fieldClass} py-0`}
+            required
+          />
+          <p className="text-xs text-muted-foreground">
+            Chọn ngày và giờ (giờ Việt Nam). Trước mốc này người ngoài không thấy bài; tới giờ bài tự
+            hiện công khai.
+          </p>
+        </div>
+      )}
 
       <label className="flex items-center gap-2 text-sm">
         <input

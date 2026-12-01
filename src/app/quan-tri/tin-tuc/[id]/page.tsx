@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/dal";
 import { deleteArticle, updateArticle } from "@/app/actions/articles";
 import { ArticleForm } from "../article-form";
 import { ConfirmButton } from "@/components/confirm-button";
+import { toLocalInputValue } from "@/lib/format";
 
 export default async function EditArticlePage({
   params,
@@ -14,6 +15,12 @@ export default async function EditArticlePage({
   const { id } = await params;
   const a = await prisma.article.findUnique({ where: { id } });
   if (!a) notFound();
+
+  // Bài đã hẹn mà mốc giờ đã qua thì coi như đã đăng (khỏi bắt chọn lại giờ tương lai).
+  const scheduledFuture =
+    a.status === "SCHEDULED" && a.publishedAt != null && a.publishedAt > new Date();
+  const formStatus: "PUBLISHED" | "SCHEDULED" | "DRAFT" =
+    a.status === "SCHEDULED" && !scheduledFuture ? "PUBLISHED" : a.status;
 
   return (
     <div className="flex flex-col gap-6">
@@ -41,7 +48,8 @@ export default async function EditArticlePage({
           category: a.category ?? "",
           coverImage: a.coverImage ?? "",
           pinned: a.pinned,
-          status: a.status,
+          status: formStatus,
+          scheduledAt: scheduledFuture && a.publishedAt ? toLocalInputValue(a.publishedAt) : "",
         }}
       />
     </div>

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ExternalLink, FilePlus2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/dal";
-import { formatDate } from "@/lib/format";
-import { articleDate } from "@/lib/articles";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { articleDate, articleIsLive } from "@/lib/articles";
 import { togglePin, togglePublish } from "@/app/actions/articles";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tag } from "@/components/status-badge";
@@ -43,7 +43,10 @@ export default async function AdminArticlesPage() {
       ) : (
         <div className="grid gap-3">
           {articles.map((a) => {
-            const published = a.status === "PUBLISHED";
+            const live = articleIsLive(a);
+            // Đang hẹn giờ và chưa tới mốc
+            const scheduledFuture =
+              a.status === "SCHEDULED" && a.publishedAt != null && a.publishedAt > new Date();
             return (
               <div
                 key={a.id}
@@ -57,7 +60,9 @@ export default async function AdminArticlesPage() {
                     {a.title}
                   </Link>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {published ? (
+                    {scheduledFuture ? (
+                      <Tag tone="amber">Hẹn đăng {formatDateTime(a.publishedAt!)}</Tag>
+                    ) : live ? (
                       <Tag tone="green">Đã đăng</Tag>
                     ) : (
                       <Tag>Nháp</Tag>
@@ -77,10 +82,10 @@ export default async function AdminArticlesPage() {
                   </form>
                   <form action={togglePublish.bind(null, a.id)}>
                     <Button type="submit" variant="outline" size="sm">
-                      {published ? "Chuyển nháp" : "Đăng"}
+                      {a.status === "PUBLISHED" ? "Chuyển nháp" : "Đăng ngay"}
                     </Button>
                   </form>
-                  {published && (
+                  {live && (
                     <Link
                       href={`/tin-tuc/${a.id}`}
                       target="_blank"

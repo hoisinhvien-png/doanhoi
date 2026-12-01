@@ -4,24 +4,52 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/dal";
+import { parseLocalDateTime } from "@/lib/format";
 
 export type ArticleFormState = { error?: string } | undefined;
 
 const ADMIN_HOME = "/quan-tri/tin-tuc";
 
-function readForm(formData: FormData) {
+type ArticleStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED";
+
+type ParsedData = {
+  title: string;
+  summary: string | null;
+  content: string;
+  category: string | null;
+  coverImage: string | null;
+  pinned: boolean;
+  status: ArticleStatus;
+  scheduledAt: Date | null; // chỉ có giá trị khi status = SCHEDULED
+};
+
+function readForm(formData: FormData): { error: string } | { data: ParsedData } {
   const title = String(formData.get("title") ?? "").trim();
   const summary = String(formData.get("summary") ?? "").trim();
   const content = String(formData.get("content") ?? "").trim();
   const category = String(formData.get("category") ?? "").trim();
   const coverImage = String(formData.get("coverImage") ?? "").trim();
   const pinned = formData.get("pinned") === "on";
-  const publish = formData.get("status") === "PUBLISHED";
 
-  if (title.length < 3) return { error: "Tiêu đề cần ít nhất 3 ký tự." } as const;
-  if (content.length < 1) return { error: "Vui lòng nhập nội dung bài." } as const;
+  const statusRaw = String(formData.get("status") ?? "DRAFT");
+  const status: ArticleStatus = (["PUBLISHED", "SCHEDULED", "DRAFT"].includes(statusRaw)
+    ? statusRaw
+    : "DRAFT") as ArticleStatus;
+
+  if (title.length < 3) return { error: "Tiêu đề cần ít nhất 3 ký tự." };
+  if (content.length < 1) return { error: "Vui lòng nhập nội dung bài." };
   if (coverImage && !/^https?:\/\//i.test(coverImage))
-    return { error: "Link ảnh bìa phải bắt đầu bằng http:// hoặc https://" } as const;
+    return { error: "Link ảnh bìa phải bắt đầu bằng http:// hoặc https://" };
+
+  let scheduledAt: Date | null = null;
+  if (status === "SCHEDULED") {
+    const raw = String(formData.get("scheduledAt") ?? "").trim();
+    const d = parseLocalDateTime(raw);
+    if (!d) return { error: "Hãy chọn ngày giờ hẹn đăng hợp lệ." };
+    if (d.getTime() <= Date.now())
+      return { error: "Mốc hẹn đăng phải ở tương lai (sau thời điểm hiện tại)." };
+    scheduledAt = d;
+  }
 
   return {
     data: {
@@ -31,9 +59,17 @@ function readForm(formData: FormData) {
       category: category || null,
       coverImage: coverImage || null,
       pinned,
-      status: (publish ? "PUBLISHED" : "DRAFT") as "PUBLISHED" | "DRAFT",
+      status,
+      scheduledAt,
     },
-  } as const;
+  };
+}
+
+/** publishedAt khi tạo mới theo trạng thái chọn */
+function initialPublishedAt(d: ParsedData): Date | null {
+  if (d.status === "PUBLISHED") return new Date();
+  if (d.status === "SCHEDULED") return d.scheduledAt;
+  return null; // DRAFT
 }
 
 export async function createArticle(
@@ -43,11 +79,13 @@ export async function createArticle(
   const me = await requireRole("ADMIN");
   const parsed = readForm(formData);
   if ("error" in parsed) return { error: parsed.error };
+  const { scheduledAt: _drop, ...data } = parsed.data;
+  void _drop;
   await prisma.article.create({
     data: {
-      ...parsed.data,
+      ...data,
       authorId: me.id,
-      publishedAt: parsed.data.status === "PUBLISHED" ? new Date() : null,
+      publishedAt: initialPublishedAt(parsed.data),
     },
   });
   redirect(ADMIN_HOME);
@@ -61,21 +99,31 @@ export async function updateArticle(
   await requireRole("ADMIN");
   const current = await prisma.article.findUnique({
     where: { id },
-    select: { publishedAt: true },
+    select: { status: true, publishedAt: true },
   });
   if (!current) redirect(ADMIN_HOME);
   const parsed = readForm(formData);
   if ("error" in parsed) return { error: parsed.error };
+  const d = parsed.data;
+
+  // Tính publishedAt theo trạng thái mới:
+  //  - PUBLISHED: nếu trước đã đăng thì GIỮ ngày đăng gốc; nếu mới đăng lần đầu thì lấy giờ hiện tại.
+  //  - SCHEDULED: lấy đúng mốc giờ hẹn.
+  //  - DRAFT: giữ lại ngày đăng cũ (nếu từng đăng) để sau đăng lại nhớ.
+  let publishedAt: Date | null;
+  if (d.status === "PUBLISHED") {
+    publishedAt = current.status === "PUBLISHED" ? current.publishedAt ?? new Date() : new Date();
+  } else if (d.status === "SCHEDULED") {
+    publishedAt = d.scheduledAt;
+  } else {
+    publishedAt = current.publishedAt;
+  }
+
+  const { scheduledAt: _drop, ...data } = d;
+  void _drop;
   await prisma.article.update({
     where: { id },
-    data: {
-      ...parsed.data,
-      // Giữ ngày đăng lần đầu; nếu nay mới đăng lần đầu thì đặt ngày đăng.
-      publishedAt:
-        parsed.data.status === "PUBLISHED"
-          ? current.publishedAt ?? new Date()
-          : current.publishedAt,
-    },
+    data: { ...data, publishedAt },
   });
   redirect(ADMIN_HOME);
 }
@@ -97,6 +145,7 @@ export async function togglePin(id: string) {
   refresh();
 }
 
+/** Nút trong danh sách: đã đăng -> chuyển nháp; nháp HOẶC đang hẹn giờ -> đăng ngay (huỷ lịch hẹn). */
 export async function togglePublish(id: string) {
   await requireRole("ADMIN");
   const a = await prisma.article.findUnique({
@@ -107,13 +156,13 @@ export async function togglePublish(id: string) {
     refresh();
     return;
   }
-  const next = a.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
-  await prisma.article.update({
-    where: { id },
-    data: {
-      status: next,
-      publishedAt: next === "PUBLISHED" ? a.publishedAt ?? new Date() : a.publishedAt,
-    },
-  });
+  if (a.status === "PUBLISHED") {
+    await prisma.article.update({ where: { id }, data: { status: "DRAFT" } });
+  } else {
+    await prisma.article.update({
+      where: { id },
+      data: { status: "PUBLISHED", publishedAt: a.publishedAt ?? new Date() },
+    });
+  }
   refresh();
 }

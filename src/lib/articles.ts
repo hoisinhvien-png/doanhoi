@@ -32,10 +32,32 @@ export function articleDate(a: { publishedAt: Date | null; createdAt: Date }) {
   return a.publishedAt ?? a.createdAt;
 }
 
+/** Bài có đang hiện công khai không: đã đăng, hoặc đã hẹn và tới giờ. */
+export function articleIsLive(a: { status: string; publishedAt: Date | null }) {
+  return (
+    a.status === "PUBLISHED" ||
+    (a.status === "SCHEDULED" && a.publishedAt != null && a.publishedAt <= new Date())
+  );
+}
+
+/**
+ * Điều kiện "bài hiện công khai": đã đăng (PUBLISHED),
+ * HOẶC đã hẹn giờ (SCHEDULED) và mốc giờ hẹn đã tới (publishedAt <= bây giờ).
+ * Nhờ vậy bài hẹn tự hiện ngay lần có người mở trang sau mốc hẹn, không cần máy chủ chạy nền.
+ */
+function publicWhere() {
+  return {
+    OR: [
+      { status: "PUBLISHED" as const },
+      { status: "SCHEDULED" as const, publishedAt: { lte: new Date() } },
+    ],
+  };
+}
+
 /** Trang chủ: 1 tin nổi bật (ghim trước, rồi mới nhất) + tối đa 6 tin còn lại */
 export async function getHomeArticles() {
   const rows = await prisma.article.findMany({
-    where: { status: "PUBLISHED" },
+    where: publicWhere(),
     orderBy: [{ pinned: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
     take: 7,
     select: cardSelect,
@@ -51,25 +73,28 @@ export async function getPublishedPage(page: number) {
   const current = Math.max(1, page);
   const [items, total] = await Promise.all([
     prisma.article.findMany({
-      where: { status: "PUBLISHED" },
+      where: publicWhere(),
       orderBy: [{ pinned: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
       skip: (current - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       select: cardSelect,
     }),
-    prisma.article.count({ where: { status: "PUBLISHED" } }),
+    prisma.article.count({ where: publicWhere() }),
   ]);
   return { items, total, page: current, pageSize: PAGE_SIZE, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
-/** Một bài đã đăng (cho trang công khai). Trả null nếu không có hoặc còn là nháp. */
+/** Một bài hiện công khai (cho trang công khai). Trả null nếu không có, còn nháp, hoặc chưa tới giờ hẹn. */
 export async function getPublicArticle(id: string) {
   const a = await prisma.article.findUnique({
     where: { id },
     include: { author: { select: { name: true } } },
   });
-  if (!a || a.status !== "PUBLISHED") return null;
-  return a;
+  if (!a) return null;
+  const live =
+    a.status === "PUBLISHED" ||
+    (a.status === "SCHEDULED" && a.publishedAt != null && a.publishedAt <= new Date());
+  return live ? a : null;
 }
 
 /** Vài sự kiện TOÀN TRƯỜNG sắp diễn ra, hiện công khai ở trang chủ */

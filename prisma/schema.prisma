@@ -54,9 +54,10 @@ enum FeedbackStatus {
   CLOSED      // Đã đóng
 }
 
-/// Trạng thái bài tin tức (Bổ sung 27/11/2026)
+/// Trạng thái bài tin tức (Bổ sung 27/11/2026; thêm SCHEDULED 01/12/2026)
 enum ArticleStatus {
   DRAFT     // Nháp (chưa công khai)
+  SCHEDULED // Hẹn giờ đăng (ẩn tới khi publishedAt tới, rồi tự hiện công khai)
   PUBLISHED // Đã đăng (ai cũng đọc được)
 }
 
@@ -187,7 +188,7 @@ model Article {
   status      ArticleStatus @default(DRAFT)
   authorId    String?
   author      User?         @relation("ArticleAuthor", fields: [authorId], references: [id], onDelete: SetNull)
-  publishedAt DateTime? // Thời điểm đăng công khai lần đầu
+  publishedAt DateTime? // Thời điểm đăng công khai lần đầu; với bài SCHEDULED là mốc giờ hẹn đăng
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
