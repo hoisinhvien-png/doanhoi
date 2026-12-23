@@ -71,6 +71,11 @@ export function LoginForm() {
           hint={r ? r.hint : ROLES["sinh-vien"].hint}
           required
         />
+        <div className="flex justify-end">
+          <Link href="/quen-mat-khau" className="text-sm font-medium text-[#0072bc] hover:underline">
+            Quên mật khẩu?
+          </Link>
+        </div>
         <FormError message={state?.error} />
         <Button type="submit" className="h-10 bg-[#0072bc] text-base text-white hover:bg-[#005a96]" disabled={pending}>
           {pending ? "Đang đăng nhập…" : "Đăng nhập"}

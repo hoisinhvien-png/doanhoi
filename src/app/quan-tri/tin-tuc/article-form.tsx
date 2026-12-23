@@ -19,6 +19,7 @@ export type ArticleFormValues = {
   pinned: boolean;
   status: "PUBLISHED" | "SCHEDULED" | "DRAFT";
   scheduledAt?: string; // giá trị ô datetime-local (giờ VN), chỉ dùng khi status = SCHEDULED
+  publishedAt?: string; // ngày hiển thị tùy chỉnh khi status = PUBLISHED
 };
 
 const CATEGORIES = ["Hoạt động", "Tình nguyện", "Học tập", "Thể thao", "Thông báo"];
@@ -159,13 +160,13 @@ export function ArticleForm({
           <input
             id="coverImage"
             name="coverImage"
-            type="url"
+            type="text"
             value={coverImage}
             onChange={(e) => {
               setCoverImage(e.target.value);
               setCoverBroken(false);
             }}
-            placeholder="Dán link ảnh, hoặc bấm Tải ảnh →"
+            placeholder="Dán link ảnh (https://... hoặc /...), hoặc bấm Tải ảnh →"
             className={`h-10 flex-1 ${fieldClass} py-0`}
           />
           <Button
@@ -267,6 +268,22 @@ export function ArticleForm({
           </select>
         </div>
       </div>
+
+      {status === "PUBLISHED" && (
+        <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-4">
+          <Label htmlFor="publishedAt">Ngày hiển thị (tùy chọn)</Label>
+          <input
+            id="publishedAt"
+            name="publishedAt"
+            type="datetime-local"
+            defaultValue={initial?.publishedAt ?? ""}
+            className={`h-10 ${fieldClass} py-0`}
+          />
+          <p className="text-xs text-muted-foreground">
+            Để trống nếu muốn giữ ngày đăng hiện tại (hoặc giờ hiện tại khi đăng mới).
+          </p>
+        </div>
+      )}
 
       {status === "SCHEDULED" && (
         <div className="flex flex-col gap-2 rounded-xl border border-dashed border-[#0072bc]/50 bg-[#0072bc]/5 p-4">

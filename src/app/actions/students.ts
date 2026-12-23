@@ -226,7 +226,8 @@ export async function updateStudent(id: string, _prev: StudentFormState, formDat
           : `Tên tài khoản ${username} đã có người dùng.`,
     };
   }
-  await prisma.user.updateMany({ where: { id, role: "STUDENT" }, data: { ...d, username } });
+  const updated = await prisma.user.updateMany({ where: { id, role: "STUDENT" }, data: { ...d, username } });
+  if (updated.count === 0) return { error: "Không tìm thấy tài khoản sinh viên." };
   refresh();
   return { saved: true };
 }

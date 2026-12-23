@@ -195,3 +195,16 @@ model Article {
   @@index([status])
   @@index([pinned])
 }
+
+/// Bảng yêu cầu đặt lại mật khẩu (từ trang Quên mật khẩu)
+model PasswordResetRequest {
+  id         String    @id @default(cuid())
+  identifier String    // Mã SV, tên tài khoản hoặc email
+  contact    String?   // SĐT hoặc email liên hệ
+  note       String?   @db.Text
+  status     String    @default("PENDING") // PENDING | DONE
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([status, createdAt])
+}

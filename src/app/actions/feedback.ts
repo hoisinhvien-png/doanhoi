@@ -28,7 +28,13 @@ export async function createFeedback(
 
   let eventId: string | null = null;
   if (eventIdRaw) {
-    const ev = await prisma.event.findUnique({ where: { id: eventIdRaw }, select: { id: true } });
+    const ev = await prisma.event.findFirst({
+      where: {
+        id: eventIdRaw,
+        OR: [{ faculty: null }, ...(me.faculty ? [{ faculty: me.faculty }] : [])],
+      },
+      select: { id: true },
+    });
     eventId = ev?.id ?? null;
   }
 

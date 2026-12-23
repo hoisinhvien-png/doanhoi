@@ -58,6 +58,7 @@ export async function resetStaffPassword(userId: string): Promise<ResetState> {
     where: { id: userId },
     data: { password: await bcrypt.hash(password, 10), mustChangePassword: true },
   });
+  refresh();
   return { password };
 }
 
@@ -65,5 +66,14 @@ export async function deleteStaffAccount(userId: string) {
   await requireRole("ADMIN");
   // Chỉ xoá tài khoản LCĐ; các lượt/phản hồi đã có vẫn giữ, chỉ mất tên người thực hiện
   await prisma.user.deleteMany({ where: { id: userId, role: "LCD" } });
+  refresh();
+}
+
+export async function resolvePasswordReset(requestId: string) {
+  await requireRole("ADMIN");
+  await prisma.passwordResetRequest.update({
+    where: { id: requestId },
+    data: { status: "DONE", resolvedAt: new Date() },
+  });
   refresh();
 }

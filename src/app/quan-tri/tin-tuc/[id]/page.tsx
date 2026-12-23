@@ -50,6 +50,7 @@ export default async function EditArticlePage({
           pinned: a.pinned,
           status: formStatus,
           scheduledAt: scheduledFuture && a.publishedAt ? toLocalInputValue(a.publishedAt) : "",
+          publishedAt: a.publishedAt ? toLocalInputValue(a.publishedAt) : "",
         }}
       />
     </div>

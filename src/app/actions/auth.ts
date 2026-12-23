@@ -8,6 +8,27 @@ import { getCurrentUser } from "@/lib/dal";
 import { ROLE_HOME } from "@/lib/roles";
 
 export type FormState = { error?: string } | undefined;
+export type ForgotState = { error?: string; ok?: boolean } | undefined;
+
+// Giới hạn thử sai mật khẩu đơn giản trong bộ nhớ (10 lần / 15 phút / tài khoản)
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function checkLoginLimit(key: string): boolean {
+  const now = Date.now();
+  const rec = loginAttempts.get(key);
+  if (!rec || rec.resetAt <= now) return true;
+  return rec.count < 10;
+}
+
+function recordLoginFailure(key: string) {
+  const now = Date.now();
+  const rec = loginAttempts.get(key);
+  if (!rec || rec.resetAt <= now) {
+    loginAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+  } else {
+    rec.count += 1;
+  }
+}
 
 /** Đăng nhập bằng email, tên tài khoản (vd DIEUTH2025_NN) hoặc mã sinh viên + mật khẩu */
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -15,6 +36,11 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const password = String(formData.get("password") ?? "");
   if (!identifier || !password) {
     return { error: "Vui lòng nhập tài khoản và mật khẩu." };
+  }
+
+  const limitKey = identifier.toLowerCase();
+  if (!checkLoginLimit(limitKey)) {
+    return { error: "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút." };
   }
 
   const user = await prisma.user.findFirst({
@@ -30,8 +56,10 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
 
   // Báo lỗi chung, không tiết lộ tài khoản có tồn tại hay không
   if (!user || !(await bcrypt.compare(password, user.password))) {
+    recordLoginFailure(limitKey);
     return { error: "Tài khoản hoặc mật khẩu không đúng." };
   }
+  loginAttempts.delete(limitKey);
   if (user.locked) {
     return { error: "Tài khoản đang bị khoá. Vui lòng liên hệ Văn phòng Đoàn – Hội." };
   }
@@ -73,6 +101,33 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
   });
   await createSession({ userId: me.id, role: me.role, mustChangePassword: false });
   redirect(ROLE_HOME[me.role]);
+}
+
+export async function requestPasswordReset(
+  _prev: ForgotState,
+  formData: FormData
+): Promise<ForgotState> {
+  const identifier = String(formData.get("identifier") ?? "").trim();
+  const contact = String(formData.get("contact") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+
+  if (identifier.length < 2) {
+    return { error: "Vui lòng nhập mã sinh viên, tên tài khoản hoặc email." };
+  }
+  if (contact.length < 4) {
+    return { error: "Vui lòng nhập SĐT hoặc email liên hệ để Văn phòng Đoàn – Hội phản hồi." };
+  }
+
+  await prisma.passwordResetRequest.create({
+    data: {
+      identifier: identifier.slice(0, 120),
+      contact: contact.slice(0, 120),
+      note: note ? note.slice(0, 500) : null,
+      status: "PENDING",
+    },
+  });
+
+  return { ok: true };
 }
 
 export async function logout() {
