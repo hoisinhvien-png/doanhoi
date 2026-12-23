@@ -4,11 +4,17 @@ import { PrismaClient } from "@/generated/prisma/client";
 // Aiven dùng chứng chỉ SSL riêng: nạp chứng chỉ CA từ biến môi trường DATABASE_CA.
 function createClient() {
   const url = new URL(process.env.DATABASE_URL!);
+  const wantsSsl = url.searchParams.get("sslmode") === "require" || url.searchParams.get("sslmode") === "verify-full";
   url.searchParams.delete("sslmode"); // để thiết lập ssl bên dưới quyết định
   const ca = process.env.DATABASE_CA;
+  const ssl = ca
+    ? { ca, rejectUnauthorized: true }
+    : wantsSsl
+      ? { rejectUnauthorized: false }
+      : undefined;
   const adapter = new PrismaPg({
     connectionString: url.toString(),
-    ssl: ca ? { ca, rejectUnauthorized: true } : undefined,
+    ssl,
     // Aiven gói miễn phí giới hạn ~15 kết nối (còn ~9 cho app sau khi trừ hệ thống).
     // Serverless có nhiều tiến trình song song nên mỗi tiến trình chỉ giữ 1 kết nối
     // (cố định, không theo biến môi trường), nhả nhanh khi rảnh, và báo lỗi thay vì treo.
