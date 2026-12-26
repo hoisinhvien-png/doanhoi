@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { MapPin, Phone, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import { MapPin, Phone, MessageCircle, ArrowRight, Sparkles } from "lucide-react";
 import { PublicShell } from "@/components/public-shell";
 
 // ===== THÔNG TIN LIÊN HỆ =====
@@ -83,6 +84,29 @@ export default function ContactPage() {
           Đoàn Thanh niên – Hội Sinh viên Trường Đại học Hà Tĩnh.
         </p>
       </div>
+
+      {/* Mục Hỗ trợ chuyển đổi số và nhóm nghiên cứu */}
+      <Link
+        href="/nhom-nghien-cuu"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0072bc]/25 bg-sky-50/70 p-4 transition-colors hover:bg-sky-100/80 dark:bg-sky-950/30 dark:hover:bg-sky-950/50"
+      >
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#0072bc] text-white">
+            <Sparkles className="size-5" />
+          </div>
+          <div>
+            <p className="font-bold text-[#00487a] dark:text-sky-100">
+              Hỗ trợ chuyển đổi số và nhóm nghiên cứu
+            </p>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              Xem danh sách giảng viên, chuyên viên hỗ trợ và các nhóm nghiên cứu kết nối giảng viên, sinh viên.
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1 text-sm font-bold text-[#0072bc] dark:text-sky-300">
+          Xem danh sách <ArrowRight className="size-4" />
+        </span>
+      </Link>
 
       {/* Bố cục 2 cột lấp đầy một màn hình: ảnh trụ sở (trái) · bản đồ + thông tin (phải) */}
       <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row">
