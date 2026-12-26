@@ -66,6 +66,19 @@ const RESEARCH_GROUPS: ResearchGroup[] = [
     },
     members: [{ name: "Nguyễn Văn Ái", email: "ai.nguyenvan@htu.edu.vn" }],
   },
+  {
+    id: "nhom-4",
+    badge: "Nhóm 4",
+    title: "Nghiên cứu Vi nhựa và các chất gây rối loạn nội tiết - Nông nghiệp công nghệ cao",
+    leadRoleLabel: "Chủ nhiệm đề tài",
+    accentColor: "#6d28d9",
+    leader: {
+      name: "Nguyễn Nữ Mỹ Hà",
+      role: "Chủ nhiệm",
+      email: "ha.nguyennumy@htu.edu.vn",
+    },
+    members: [{ name: "Trần Viết Cương", email: "cuong.tranviet@htu.edu.vn" }],
+  },
 ];
 
 export default function ResearchGroupsPage() {

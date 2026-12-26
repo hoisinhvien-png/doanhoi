@@ -7,11 +7,11 @@ function createClient() {
   const wantsSsl = url.searchParams.get("sslmode") === "require" || url.searchParams.get("sslmode") === "verify-full";
   url.searchParams.delete("sslmode"); // để thiết lập ssl bên dưới quyết định
   const ca = process.env.DATABASE_CA;
-  const ssl = ca
-    ? { ca, rejectUnauthorized: true }
-    : wantsSsl
-      ? { rejectUnauthorized: false }
-      : undefined;
+  const ssl = wantsSsl
+    ? ca
+      ? { ca, rejectUnauthorized: true }
+      : { rejectUnauthorized: false }
+    : undefined;
   const adapter = new PrismaPg({
     connectionString: url.toString(),
     ssl,
