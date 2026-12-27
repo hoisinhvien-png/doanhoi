@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/dal";
 import { ROLE_HOME } from "@/lib/roles";
 
 export type FormState = { error?: string } | undefined;
-export type ForgotState = { error?: string; ok?: boolean } | undefined;
+export type ForgotState = { error?: string; ok?: boolean; requestId?: string } | undefined;
 
 // Giới hạn thử sai mật khẩu đơn giản trong bộ nhớ (10 lần / 15 phút / tài khoản)
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -107,27 +107,43 @@ export async function requestPasswordReset(
   _prev: ForgotState,
   formData: FormData
 ): Promise<ForgotState> {
-  const identifier = String(formData.get("identifier") ?? "").trim();
+  const identifier = String(formData.get("identifier") ?? "").replace(/\s+/g, "").toUpperCase();
+  const dobRaw = String(formData.get("dob") ?? "").trim();
   const contact = String(formData.get("contact") ?? "").trim();
   const note = String(formData.get("note") ?? "").trim();
 
   if (identifier.length < 2) {
-    return { error: "Vui lòng nhập mã sinh viên, tên tài khoản hoặc email." };
+    return { error: "Vui lòng nhập Mã sinh viên." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dobRaw)) {
+    return { error: "Vui lòng chọn Ngày sinh hợp lệ." };
+  }
+  const dob = new Date(`${dobRaw}T00:00:00Z`);
+  if (isNaN(dob.getTime())) {
+    return { error: "Ngày sinh không hợp lệ." };
   }
   if (contact.length < 4) {
-    return { error: "Vui lòng nhập SĐT hoặc email liên hệ để Văn phòng Đoàn – Hội phản hồi." };
+    return { error: "Vui lòng nhập Email hoặc số điện thoại liên hệ." };
   }
 
-  await prisma.passwordResetRequest.create({
+  const limitKey = `reset:${identifier.toLowerCase()}`;
+  if (!checkLoginLimit(limitKey)) {
+    return { error: "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 15 phút." };
+  }
+  recordLoginFailure(limitKey);
+
+  const created = await prisma.passwordResetRequest.create({
     data: {
       identifier: identifier.slice(0, 120),
+      dob,
       contact: contact.slice(0, 120),
       note: note ? note.slice(0, 500) : null,
       status: "PENDING",
     },
+    select: { id: true },
   });
 
-  return { ok: true };
+  return { ok: true, requestId: created.id };
 }
 
 export async function logout() {

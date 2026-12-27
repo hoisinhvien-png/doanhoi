@@ -199,7 +199,8 @@ model Article {
 /// Bảng yêu cầu đặt lại mật khẩu (từ trang Quên mật khẩu)
 model PasswordResetRequest {
   id         String    @id @default(cuid())
-  identifier String    // Mã SV, tên tài khoản hoặc email
+  identifier String    // Mã SV
+  dob        DateTime? @db.Date // Ngày sinh đối chiếu
   contact    String?   // SĐT hoặc email liên hệ
   note       String?   @db.Text
   status     String    @default("PENDING") // PENDING | DONE

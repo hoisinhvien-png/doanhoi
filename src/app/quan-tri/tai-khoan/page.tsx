@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/dal";
 import { getFaculties } from "@/lib/queries";
 import { ROLE_LABEL, type RoleName } from "@/lib/roles";
 import { deleteStaffAccount, resolvePasswordReset } from "@/app/actions/accounts";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { ConfirmButton } from "@/components/confirm-button";
 import { AssignRoleForm, CreateStaffForm, ResetStaffButton } from "./account-forms";
 
@@ -79,7 +79,8 @@ export default async function AccountsPage({
               <div key={req.id} className="flex flex-col gap-2 rounded-lg border bg-background p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-semibold">
-                    Tài khoản: {req.identifier}
+                    Mã SV: {req.identifier}
+                    {req.dob ? <span className="font-normal text-muted-foreground"> · Ngày sinh: {formatDate(req.dob)}</span> : null}
                     {req.contact ? <span className="font-normal text-muted-foreground"> · Liên hệ: {req.contact}</span> : null}
                   </p>
                   {req.note && <p className="text-xs text-muted-foreground">{req.note}</p>}
