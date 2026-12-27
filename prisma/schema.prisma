@@ -209,3 +209,13 @@ model PasswordResetRequest {
 
   @@index([status, createdAt])
 }
+
+/// Ảnh tải lên từ trang quản trị tin tức (lưu trực tiếp trong PostgreSQL)
+model UploadedImage {
+  id        String   @id @default(cuid())
+  filename  String
+  mimeType  String
+  data      Bytes
+  size      Int
+  createdAt DateTime @default(now())
+}
